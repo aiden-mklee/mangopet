@@ -42,7 +42,7 @@
 - 특별한 날: `FEST`·`fest()`(폰 날짜, 생일 `g.birthday`)·`festDraw`·`festGreet`(`g.festSeen`).
 - 친구와 놀기: `visitCode`/`readVisit`/`welcomeGuest`/`sendVisit`, 손님 `g.guest`(하루), 그림 `guestSprite`.
 - 오늘의 일기: `diaryOpen`(하루 첫 열기)·`diaryNote`, 저장 `g.diary`.
-- 성격과 오늘의 부탁(재미 패키지): 엔진 `TRAITS`·`traitOf`·`reqOf`·`reqCount`(해시로 정해서 rand 안 씀, `g.trait`·`g.req`·`g.bond`), 화면 `TRAIT_UI`·`REQ_TEXT`·`traitNews`·`reqNews`·`careSaid`·`traitLine`(상태 아이콘 한 줄).
+- 성격과 오늘의 부탁(재미 패키지): 엔진 `TRAITS`·`traitOf`·`reqOf`·`reqCount`(해시로 정해서 rand 안 씀, `g.trait`·`g.req`·`g.bond`), 화면 `TRAIT_UI`·`REQ_TEXT`·`traitNews`·`reqNews`·`careSaid`·`traitLine`(상태 아이콘 한 줄). 짧은 사연 `STORY`·`storyNews`·`E.storyGive`, 숨바꼭질 `ui.hide`.
 - 성장 힌트: `growthHint`(하루 한 번, `E.lineOdds`, `g.hintDay`).
 - 나를 알아보기: 엔진 `g.unseen`(깨어 있는 동안 아무것도 안 해 준 분), 화면 `moodOnOpen`·`ui.greet`·`ui.sulk`·`backView`.
 - 앱 안 알림: 말하는 창 `talk(제목, 한 줄, 큰 소식?)`(큰 소식은 `talkQ`에 줄 서고 `talkNext`로 넘김, 선택·취소 버튼이 먼저 넘김). `banner(text)`는 가벼운 말로 `talk`를 부른다.

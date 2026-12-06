@@ -155,9 +155,12 @@ function reqOf(g){if(g.phase!=='alive'||g.stage==='egg'||g.ageMin<180)return nul
     g.req={day,k,n:ns[(h>>>8)%ns.length],got:0,done:false}}return g.req}
 // an action of kind k counts toward today's request; when it is met the pet grows closer (bond) and gives a little find
 function reqCount(g,k){const r=reqOf(g);if(!r||r.done||r.k!==k)return null;r.got++;if(r.got<r.n)return {got:r.got,n:r.n};
-  r.done=true;g.bond=Math.min(BOND_MAX,(g.bond||0)+1);const w=findWeights(g),tot=w.reduce((a,b)=>a+b,0);let x=hashOf(g,r.day*53+7)%Math.max(1,tot),i=0;
-  while(i<w.length-1&&x>=w[i]){x-=w[i];i++}const id=FINDS[i][0];if(!g.found)g.found=id;else{g.finds=g.finds||{};g.finds[id]=(g.finds[id]||0)+1}
+  r.done=true;g.bond=Math.min(BOND_MAX,(g.bond||0)+1);const id=giftFind(g,r.day*53+7);
   return {done:true,gift:id,bond:g.bond}}
+// a little present from the day's story (재미 패키지 3): a find picked the same way as the request's, or a step closer (bond)
+function giftFind(g,salt){const w=findWeights(g),tot=w.reduce((a,b)=>a+b,0);let x=hashOf(g,salt)%Math.max(1,tot),i=0;
+  while(i<w.length-1&&x>=w[i]){x-=w[i];i++}const id=FINDS[i][0];if(!g.found)g.found=id;else{g.finds=g.finds||{};g.finds[id]=(g.finds[id]||0)+1}return id}
+function storyGive(g,kind,day){if(kind==='bond'){g.bond=Math.min(BOND_MAX,(g.bond||0)+1);return 'bond'}if(kind==='gift')return giftFind(g,(g.born||0)*13+day*97+5);return null}
 function unlockCharm(g,id,ev){g.charms=g.charms||[];if(g.charms.includes(id))return;g.charms.push(id);g.equip=g.equip||[];if(g.equip.length<3)g.equip.push(id);ev.push({type:'charm',id})}
 function hatch(g,ev){if((g.gen||1)>=2)unlockCharm(g,'tag',ev);g.phase='alive';g.stage='baby';g.con=pick(g,Object.keys(CON));notify(g,'🐣','알이 깨어났어요!','life',ev);ev.push({type:'hatched'})}
 function crack(g){g.cracks=(g.cracks||0)+1;return g.cracks}
@@ -360,6 +363,6 @@ const E={CON,LINES,ANIMALS,ANIMAL_OF,SP,DEX,STAGE_KO,PATTERNS,FINDS,FIND_GROUPS,
   LIFE,setLife,localHour,appDay,FINDS_FROM,drowsy,rand,hourOf,isNight,stageFor,hungerInt,happyInt,baseW,overweight,poopDelay,fullTerm,gradStars,nm,
   fresh,newPet,unlockCharm,hatch,crack,evolve,lineOdds,decideAdult,record,graduate,die,runAway,makeSick,addPoop,queuePoop,doPoop,needList,needsCall,
   notify,step,advance,visit,comeBack,meal,snack,toggleLight,med,clean,pet,playDone,revive,callBack,restart,heirChoice,forecast,pickUp,
-  SURPRISES,surpriseOf,surpriseNow,surpriseGive,TRAITS,BOND_MAX,traitOf,reqOf,reqCount};
+  SURPRISES,surpriseOf,surpriseNow,surpriseGive,TRAITS,BOND_MAX,traitOf,reqOf,reqCount,storyGive};
 if(typeof module!=='undefined'&&module.exports)module.exports=E;else root.MangoEngine=E;
 })(typeof globalThis!=='undefined'?globalThis:this);
