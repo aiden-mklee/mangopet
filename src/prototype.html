@@ -1104,7 +1104,7 @@ function onEvent(e){
   // Big news waits to be read; while catching up after the app was closed, passing needs are left to the screen itself
   // hatched while the app was closed: named now, and said once together (not the notice and the name separately)
   if(e.type==='hatched'&&ui.catching&&g.intro==='egg'){introTo('meal');return}   // the first egg, mid-guide: the guide just goes on
-  if(e.type==='hatched'&&ui.catching&&!g.name){giveName();talk('🐣 그사이 알이 깨어났어요!',`이름은 ${g.name}! 설정 › 아이 이름에서 바꿀 수 있어요`,true);return}
+  if(e.type==='hatched'&&ui.catching&&!g.name){giveName();talk('🐣 그사이 알이 깨어났어요!',`이름은 ${g.name}! 설정 › 아이 이름에서 바꿀 수 있어요`,true);traitNews();return}
   if(e.type==='notice'&&e.sent&&!(ui.catching&&/알이 깨어났어요/.test(e.text))&&!/자랐어요|졸업했어요|졸업을 축하해/.test(e.text)){const t=e.icon?`${e.icon} ${e.text}`:e.text;if(e.kind==='life')talkNotice(t,true);else if(!ui.catching)talkNotice(t)}
   else if(e.type==='hatchReady'){if(!(ui.anim&&ui.anim.type==='hatch'))ui.anim={type:'hatch',start:now(),dur:1500}}
   else if(e.type==='evolve'){
@@ -1199,7 +1199,7 @@ function act(a){
     if(ui.view==='dex')ui.dexIdx=(ui.dexIdx+1)%DEX.length;else{ui.view='dex';ui.dexIdx=ui.dexIdx||0}return}
   if(g.phase!=='alive'||ui.anim||ui.game)return;
   ui.sel=ACTS.indexOf(a);
-  if(a==='stats'){if(ui.view==='stats'){ui.page=(ui.page+1)%statPages()}else{ui.view='stats';ui.page=0}return}
+  if(a==='stats'){if(ui.view==='stats'){ui.page=(ui.page+1)%statPages()}else{ui.view='stats';ui.page=0;traitLine()}return}
   ui.view='main';
   if(a==='light'){E.toggleLight(g);check();scheduleSoon();return}
   if(!g.lights){say('DARK');return}
@@ -1207,8 +1207,8 @@ function act(a){
   if(g.sleeping&&a!=='clean'){say('ZZZ');return}
   check();
   const t=now();
-  if(a==='meal'){if(E.meal(g)==='full'){ui.anim={type:'no',start:t,dur:1000};return}ui.anim={type:'meal',start:t,dur:2000};sfx('eat');introDid('meal')}
-  if(a==='snack'){run(E.snack);sfx('eat');ui.anim={type:'snack',start:t,dur:2000}}
+  if(a==='meal'){if(E.meal(g)==='full'){ui.anim={type:'no',start:t,dur:1000};return}ui.anim={type:'meal',start:t,dur:2000};sfx('eat');introDid('meal');careSaid('meal')}
+  if(a==='snack'){run(E.snack);sfx('eat');ui.anim={type:'snack',start:t,dur:2000};careSaid('snack')}
   if(a==='play'){if(playedAll()){ui.arcade=true;lastCtx=''}else startGame()}   // 오락실 menu once every game has been tried
   if(a==='med'){if(E.med(g)==='no'){ui.anim={type:'no',start:t,dur:1000};return}ui.anim={type:'med',start:t,dur:1200}}
   if(a==='clean'){if(!g.poops){ui.anim={type:'no',start:t,dur:800};return}
@@ -1218,7 +1218,7 @@ function act(a){
 function petTap(){
   if(g.phase!=='alive'||g.sleeping||!g.lights||ui.anim||ui.game||ui.view!=='main')return;
   const sulking=ui.sulk;sulkPat();ui.doing=null;if(!ui.sulk)ui.heartUntil=now()+(sulking?1500:900);
-  if(E.pet(g)==='plop')say('PLOP!');introDid('pet');scheduleSoon();
+  if(E.pet(g)==='plop')say('PLOP!');introDid('pet');if(!sulking)careSaid('pet');scheduleSoon();
 }
 /* ---------- mini games ----------
    Play picks one at random (never the same twice in a row). Each is about ten seconds and scores 0-5;
@@ -1435,7 +1435,7 @@ function endGame(G){G.wins=Math.min(5,G.wins);gameOver(G,now(),false)}
 function gameOver(G,t,crash){if(crash)sfx('over');G.phase=crash?'crash':'end';G.at=t;G.until=t+(crash?650:0)+700;G.autoClose=t+(crash?650:0)+9000}
 function finishGame(){const G=ui.game;if(!G)return;if(BASIC.includes(G.id))played()[G.id]=true;
   if(HIDDEN.includes(G.id)){g.hiddenSeen=g.hiddenSeen||{};if(!g.hiddenSeen[G.id]){g.hiddenSeen[G.id]=true;talk('🤫 숨은 게임을 찾았어요!',`${GAME_KO[G.id]} · 아무거나에서만 가끔 나와요`,true)}}
-  E.playDone(g,G.wins);check();ui.game=null;save();scheduleSoon()}
+  E.playDone(g,G.wins);check();ui.game=null;careSaid('play');save();scheduleSoon()}
 function gameInput(k,d=0,dy=0,x=null,y=null){const G=ui.game;if(!G)return;
   if(G.phase==='crash')return;
   if(G.phase==='end'){if(k!=='dir'&&now()>=G.until)finishGame();return}   // the d-pad never closes it
@@ -1685,6 +1685,7 @@ const GUIDE=[
  {t:'아플 때',h:`<p>똥을 오래 두거나 살이 너무 찌면 아파요. 그럴 땐 <b>약</b>!</p><p>배가 아프다고 하면 세 번 쓰다듬어 줘요. 오래 비우면 편지를 두고 떠나요.</p>`},
  {t:'자라기',h:`<p>알 → 아기 → 꼬마 → 청소년 → 어른. 사흘이면 어른, 일주일이면 졸업.</p><p>동물은 타고난 체질이 정해요. 청소년이 되면 <b>상태</b>에서 볼 수 있어요.</p>`},
  {t:'어떤 아이가 될까',h:`<p>어른이 될 때 그동안 돌본 방식으로 정해져요.</p><p>아침에 자주 오면 해, 밤엔 달, 간식은 통통, 오래 비우면 야생이 되기 쉬워요.</p>`},
+ {t:'성격과 부탁',h:`<p>알에서 나온 아이마다 성격이 있어요. 장난꾸러기, 먹보, 겁쟁이, 꿈꾸는 아이, 새침이.</p><p>하루 한 번 작은 <b>부탁</b>을 해요. 들어주면 선물을 주고 더 친해져요. <b>상태</b>를 누르면 보여요.</p>`},
  {t:'졸업과 다음 알',h:`<p>어른이 되면 언제든 졸업할 수 있어요. 도감과 앨범에 남아요.</p><p>남긴 알을 받으면 몸의 무늬를 물려받기도 해요.</p>`},
  {t:'놀이와 모으기',h:`<p><b>놀이</b>는 미니게임. 잘하면 더 기뻐해요.</p><p>가끔 뭔가 주워 와요. 눌러서 주우면 도감에 모여요. 무언가 해내면 키링도 받아요.</p><p>하루 한 번, 언제일지 모르는 <b>깜짝 시간</b>이 있어요. 그때 열어 보면 특별한 걸 받아요.</p>`},
  {t:'꾸미기',h:`<p>기기 아래 <b>꾸미기</b>에서 모자, 케이스, 색, 배경, 키링, 각인을 바꿔요.</p><p>잠긴 칸을 누르면 여는 방법을 알려 줘요.</p>`},
@@ -2525,7 +2526,7 @@ const nameSubj=()=>{const n=petName();return n?n+josa(n,'이','가')+' ':''};
 const cleanName=v=>String(v||'').replace(/[<>&"'`]/g,'').trim().slice(0,6);
 // a newborn gets a random name at once (nothing pops up, the first-run guide is never interrupted); it can be changed
 // any time in settings › 아이 이름. say: tell it in the talk box (held back during the first-run guide, which says it at the end)
-function giveName(say){if(g.phase!=='alive'||g.name)return;g.name=nameIdea();save();if(say)talk(`🐣 이름은 ${g.name}!`,'설정 › 아이 이름에서 바꿀 수 있어요',true)}
+function giveName(say){if(g.phase!=='alive'||g.name)return;g.name=nameIdea();save();if(say){talk(`🐣 이름은 ${g.name}!`,'설정 › 아이 이름에서 바꿀 수 있어요',true);traitNews()}}
 function pickUp(){const ev=[];if(!E.pickUp(g,ev))return;ev.forEach(onEvent);sfx('charm');save()}
 
 // What the pet is up to when the app is opened (and at each new half hour while it stays open), for about 45 seconds:
@@ -2565,6 +2566,29 @@ const DOING={
   // the guest perches on the highest point of the head's left half (an ear tip, a hat; the right side may carry a mark)
   bird:{h:[8,20],over(P,c){const r=c.cur.rows,half=Math.ceil(r[0].length/2);let top=0;while(top<r.length&&!r[top].slice(0,half).includes('#'))top++;const col=r[top].indexOf('#');
     P.spr(GUEST[Math.floor(c.t/1800)%4===0?1:0],c.x+(c.cur.dx||0)+col-2,c.y+(c.cur.dy||0)+top-5)}}};
+// Personality and the day's request (재미 패키지 1·2). The engine picks the trait and the request (E.traitOf, E.reqOf) and
+// counts it (E.reqCount); here they become words: the trait is told once per pet, the request once a day, and after care the
+// pet now and then says something in its own way. No new buttons: everything rides on the talk box
+const TRAIT_UI={
+  prank:{d:'가끔 장난을 쳐요. 놀아 주면 제일 좋아해요',say:{play:['한 판 더!','이겼다~ 아니 졌나?'],meal:['냠냠, 다음은 놀이!'],snack:['헤헤, 하나 더?'],pet:['간지러워~','히히']}},
+  glutton:{d:'먹는 게 제일 좋아요. 밥과 간식에 신나요',say:{meal:['최고의 밥이야!','냠냠냠냠'],snack:['간식 만세!','이 맛이야'],pet:['배 쓰다듬어 줘~'],play:['놀았더니 배고파']}},
+  timid:{d:'무서운 게 많아요. 쓰다듬어 주면 안심해요',say:{pet:['이제 안 무서워','조금만 더…'],meal:['고마워…'],play:['깜짝 놀랐어!'],snack:['나 먹어도 돼?']}},
+  dreamy:{d:'하늘 보는 걸 좋아해요. 반짝이는 걸 잘 찾아요',say:{play:['구름 같은 공이다'],pet:['꿈꾸는 기분이야'],meal:['별 맛이 나'],snack:['달콤한 꿈 꿀래']}},
+  aloof:{d:'관심 없는 척하지만 마음을 열면 특별해요',say:{pet:['…흥, 나쁘진 않네','딱히 좋은 건 아니야'],meal:['먹어 줄게'],play:['한 번만 더 해 줄게'],snack:['…고마워']}}};
+const REQ_TEXT={play:n=>`놀이 ${n}판 하고 싶어`,snack:()=>'간식 하나만 줄래?',meal:n=>`밥 ${n}번 든든하게 먹고 싶어`,pet:n=>`${n}번 쓰다듬어 줘`};
+const REQ_TAIL={aloof:' …딱히 원하는 건 아니고',timid:' …괜찮다면'};
+const pName=()=>g.name||'우리 아이';
+function traitNews(){if(g.phase!=='alive'||(g.intro&&g.intro!=='done')||g.traitSaid===g.born)return;const t=E.traitOf(g);if(!t)return;g.traitSaid=g.born;
+  const n=pName();talk(`🐣 ${n}${josa(n,'은','는')} ${E.TRAITS[t].ko}예요`,TRAIT_UI[t].d,true);save()}
+function reqNews(){if(g.phase!=='alive'||(g.intro&&g.intro!=='done')||g.sleeping||!g.lights)return;const r=E.reqOf(g);if(!r||r.done||g.reqSaid===r.day)return;
+  g.reqSaid=r.day;talk(`🙏 부탁: ${REQ_TEXT[r.k](r.n)}`,`${pName()}의 오늘 부탁이에요${REQ_TAIL[g.trait]||''}${r.got?` (${r.got}/${r.n})`:''} · 들어주면 선물을 줘요`,true);save()}
+function traitLine(){const t=E.traitOf(g);if(!t)return;const b=g.bond||0,r=E.reqOf(g);
+  banner(`${pName()} · ${E.TRAITS[t].ko} · 친해짐 ${'♥'.repeat(b)}${'♡'.repeat(E.BOND_MAX-b)}${r&&!r.done?` · 부탁 ${r.got}/${r.n}`:r&&r.done?' · 부탁 끝 ✓':''}`)}
+// after care: the request counts first (and wins the talk box); otherwise, sometimes, a word in the pet's own way
+function careSaid(k){if(g.phase!=='alive')return;const r=E.reqCount(g,k),n=pName();
+  if(r&&r.done){talk('💝 부탁을 들어줬어요!',`${n}${josa(n,'이','가')} 고마워서 ${FIND_KO[r.gift]||'선물'}${josa(FIND_KO[r.gift]||'선물','을','를')} 줬어요 · 더 친해졌어요`,true);save();return}
+  if(r){banner(`🙏 부탁 ${r.got}/${r.n}`);return}
+  const t=E.traitOf(g),L=t&&TRAIT_UI[t].say[k];if(L&&Math.random()<.35)banner(`💬 ${L[Math.floor(Math.random()*L.length)]}`)}
 // Knowing the player. On opening: back within 6 awake hours (and after at least half an hour) → it runs over and hops
 // with a heart; nothing done for it in 12 awake hours (g.unseen) → it sits with its back turned and a "…". One pat gets
 // a "흥!", a second pat or a meal, snack or game makes up (a heart). Only looks: nothing is lost by sulking
@@ -2576,7 +2600,7 @@ function backView(sp){let o=BACKS.get(sp);if(o)return o;const W=sp.w+2,H=sp.h+2,
 // yesterday's diary, news and a special day are told on the first opening whatever the pet is doing: they used to wait
 // behind the awake-and-lit check, so a morning opening with the pet still asleep or the light off showed nothing and
 // the diary only came on a second opening after the light went on (11-23)
-function moodOnOpen(){ui.greet=ui.sulk=null;if(!ui.game){diaryOpen();openNews();festGreet()}
+function moodOnOpen(){ui.greet=ui.sulk=null;if(!ui.game){diaryOpen();openNews();festGreet();traitNews();reqNews()}
   if(g.phase!=='alive'||g.sleeping||!g.lights||g.stage==='egg'||ui.game||(g.intro&&g.intro!=='done'))return;const u=g.unseen||0;
   setTimeout(growthHint,2500);
   if(u>=SULK_AT){ui.sulk={pats:0,huff:0};ui.doing=null}else if(u>=GREET_IN[0]&&u<GREET_IN[1])ui.greet={start:now(),x0:ui.petX}}
@@ -3059,6 +3083,7 @@ function loop(){
   if(t-ui.lastWander>450){ui.lastWander=t;ui.frame++;
     if(ui.doing&&(now()>ui.doing.until||!doingOk()))ui.doing=null;
     // a pet from before names existed (or one whose naming sheet was never seen) is asked once, a moment after opening
+    if(ui.opened&&!ui.game&&!document.hidden&&ui.view==='main'&&!ui.anim&&g.phase==='alive')reqNews();
     if(ui.opened===undefined){ui.opened=true;if(/#visit=/.test(location.hash)){const v=readVisit(decodeURIComponent(location.hash));history.replaceState(null,'',location.pathname+location.search);if(v)welcomeGuest(v)}moodOnOpen();if(!g.intro||g.intro==='done')giveName(true)}
     // a pet that reached full term graduates the moment someone is looking
     if(g.gradReady&&g.phase==='alive'&&!document.hidden&&!ui.game&&!(g.intro&&g.intro!=='done')){ui.doing=null;ui.sulk=null;graduate(true);save()}

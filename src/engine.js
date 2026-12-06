@@ -137,10 +137,27 @@ function fresh(seed){return{notifMode:'normal',life:'day',t:8*60,speed:60,phase:
 function newPet(g,mode){
   Object.assign(g,{phase:'egg',mode,eggLeft:5,cracks:0,ageMin:0,stage:'egg',species:null,con:null,hunger:1,happy:3,weight:5,poops:0,
     sick:false,doses:0,tummy:false,tummyMin:0,rub:0,lights:true,lightMin:0,wakeDark:false,upEarly:false,sleeping:false,name:null,gradReady:false,unseen:0,snackPoop:0,napUntil:0,hungerT:0,happyT:0,poopT:-1,poopQ:0,
-    careMiss:0,callStart:null,missed:false,starveMin:0,sickMin:0,morning:0,night:0,snacks:0,meals:0,awayUntil:0,revived:false,lastPet:-999,born:g.t,plays:0,pets:0,checks:0});
+    careMiss:0,callStart:null,missed:false,starveMin:0,sickMin:0,morning:0,night:0,snacks:0,meals:0,awayUntil:0,revived:false,lastPet:-999,born:g.t,plays:0,pets:0,checks:0,trait:null,req:null,bond:0,reqSaid:null});
   const H=g.pendingHeir;g.pendingHeir=null;g.gen=H?H.gen:1;g.parentName=H?H.from:null;
   g.acc=H&&rand(g)<.6?H.acc:rand(g)<.1?pick(g,PATTERNS):null;g.accOff=false;
 }
+// Personality and the day's request (재미 패키지 1·2, 12-06). Both come from a hash of the seed and the pet's birth or the
+// day, like the day's surprise, so rand(g) is not drawn and old runs and forecasts stay the same. A pet gets its trait the first
+// time anyone asks (traitOf), which also covers pets hatched before traits existed
+const TRAITS={prank:{ko:'장난꾸러기',likes:['play','play','pet']},glutton:{ko:'먹보',likes:['snack','meal','meal']},
+  timid:{ko:'겁쟁이',likes:['pet','pet','meal']},dreamy:{ko:'꿈꾸는 아이',likes:['play','pet','snack']},aloof:{ko:'새침이',likes:['pet','play','snack']}};
+const REQ_N={play:[1,2],snack:[1],meal:[2],pet:[2,3]},BOND_MAX=5;
+function hashOf(g,salt){let h=((g.seed>>>0)^Math.imul(salt+1,2654435761))>>>0;h=Math.imul(h^(h>>>15),2246822507)>>>0;return (h^(h>>>13))>>>0}
+function traitOf(g){if(!g.trait&&g.phase==='alive'&&g.stage!=='egg'){const k=Object.keys(TRAITS);g.trait=k[hashOf(g,(g.born||0)*7+3)%k.length]}return g.trait||null}
+// one small request a day, from the third hour of life (not for the busy first-hours baby). Counted by the screen after an action
+function reqOf(g){if(g.phase!=='alive'||g.stage==='egg'||g.ageMin<180)return null;const day=Math.floor(lt(g)/DAY);
+  if(!g.req||g.req.day!==day){const t=traitOf(g),likes=TRAITS[t].likes,h=hashOf(g,day*31+11),k=likes[h%likes.length],ns=REQ_N[k];
+    g.req={day,k,n:ns[(h>>>8)%ns.length],got:0,done:false}}return g.req}
+// an action of kind k counts toward today's request; when it is met the pet grows closer (bond) and gives a little find
+function reqCount(g,k){const r=reqOf(g);if(!r||r.done||r.k!==k)return null;r.got++;if(r.got<r.n)return {got:r.got,n:r.n};
+  r.done=true;g.bond=Math.min(BOND_MAX,(g.bond||0)+1);const w=findWeights(g),tot=w.reduce((a,b)=>a+b,0);let x=hashOf(g,r.day*53+7)%Math.max(1,tot),i=0;
+  while(i<w.length-1&&x>=w[i]){x-=w[i];i++}const id=FINDS[i][0];if(!g.found)g.found=id;else{g.finds=g.finds||{};g.finds[id]=(g.finds[id]||0)+1}
+  return {done:true,gift:id,bond:g.bond}}
 function unlockCharm(g,id,ev){g.charms=g.charms||[];if(g.charms.includes(id))return;g.charms.push(id);g.equip=g.equip||[];if(g.equip.length<3)g.equip.push(id);ev.push({type:'charm',id})}
 function hatch(g,ev){if((g.gen||1)>=2)unlockCharm(g,'tag',ev);g.phase='alive';g.stage='baby';g.con=pick(g,Object.keys(CON));notify(g,'🐣','알이 깨어났어요!','life',ev);ev.push({type:'hatched'})}
 function crack(g){g.cracks=(g.cracks||0)+1;return g.cracks}
@@ -168,7 +185,7 @@ function decideAdult(g){
   const w=lineOdds(g);let r=rand(g),line='sun';for(const k in w){if((r-=w[k])<0){line=k;break}}
   return line+'_'+ANIMAL_OF[g.con];
 }
-function record(g,result){g.hist.unshift({sp:g.species||g.stage,name:g.name||null,acc:g.acc||null,mode:g.mode,result,days:Math.floor(g.ageMin/DAY)})}
+function record(g,result){g.hist.unshift({sp:g.species||g.stage,name:g.name||null,acc:g.acc||null,mode:g.mode,result,days:Math.floor(g.ageMin/DAY),trait:g.trait||undefined,bond:g.bond||undefined})}
 function graduate(g,full,ev){g.gradReady=false;unlockCharm(g,'star',ev);if(full||fullTerm(g))unlockCharm(g,'crown',ev);g.phase='graduated';g.lastAcc=g.acc||pick(g,PATTERNS);g.heirBox=[...new Set([...(g.heirBox||[]),g.lastAcc])];
   const d=g.dex[g.species]||{};d.seen=true;d.grad=(d.grad||0)+1;d.best=Math.max(gradStars(d),full?2:1);if(g.mode==='classic')d.classic=true;g.dex[g.species]=d;
   record(g,full?'졸업 ★★':'졸업 ★');{const who=g.name||SP[g.species].ko;notify(g,'🎓',`${who}${josa(who,'이','가')} 졸업했어요! 도감에 ${full?'★★':'★'}`,'life',ev)};ev.push({type:'graduate',full});
@@ -343,6 +360,6 @@ const E={CON,LINES,ANIMALS,ANIMAL_OF,SP,DEX,STAGE_KO,PATTERNS,FINDS,FIND_GROUPS,
   LIFE,setLife,localHour,appDay,FINDS_FROM,drowsy,rand,hourOf,isNight,stageFor,hungerInt,happyInt,baseW,overweight,poopDelay,fullTerm,gradStars,nm,
   fresh,newPet,unlockCharm,hatch,crack,evolve,lineOdds,decideAdult,record,graduate,die,runAway,makeSick,addPoop,queuePoop,doPoop,needList,needsCall,
   notify,step,advance,visit,comeBack,meal,snack,toggleLight,med,clean,pet,playDone,revive,callBack,restart,heirChoice,forecast,pickUp,
-  SURPRISES,surpriseOf,surpriseNow,surpriseGive};
+  SURPRISES,surpriseOf,surpriseNow,surpriseGive,TRAITS,BOND_MAX,traitOf,reqOf,reqCount};
 if(typeof module!=='undefined'&&module.exports)module.exports=E;else root.MangoEngine=E;
 })(typeof globalThis!=='undefined'?globalThis:this);
