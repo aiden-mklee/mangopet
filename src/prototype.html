@@ -1164,7 +1164,12 @@ function talk(t,s='',big=false){
   if(big){talkQ.push({t,s});talkLight=null}
   else{if(talkQ.length)return;talkLight={t,s};clearTimeout(nTimer);nTimer=setTimeout(()=>{talkLight=null;talkShow()},2600)}
   talkShow()}
-function talkShow(){const b=$('talkBox'),it=talkQ[0]||talkLight,on=!!it&&!ui.deco,was=!b.hidden;b.hidden=!on;
+// right after the app opens, iPhone may slide its own banner over the top of the screen for a moment (a notification, Game
+// Center, iCloud …), right where the talk box drops in. News that arrives then waits a couple of seconds (ui.talkHold)
+let talkHoldT=0;
+function talkShow(){const b=$('talkBox'),it=talkQ[0]||talkLight,hold=(ui.talkHold||0)-Date.now();
+  if(it&&b.hidden&&hold>0){clearTimeout(talkHoldT);talkHoldT=setTimeout(talkShow,hold+30);return}
+  const on=!!it&&!ui.deco,was=!b.hidden;b.hidden=!on;
   if(on&&!was&&talkQ.length){b.classList.remove('drop');void b.offsetWidth;b.classList.add('drop');sfx('news')}   // news just arrived: drop in, one beep and tap
   document.body.classList.toggle('talking',on);if(!on)return;
   const ph=document.querySelector('.phone'),st=$('sceneTop'),ad=$('adTop');
@@ -3257,7 +3262,7 @@ const isAndroid=()=>!!(window.Capacitor&&window.Capacitor.getPlatform&&window.Ca
 async function askNotifPermission(loud){const LN=Native&&Native.LocalNotifications;if(!LN){if(loud)banner(Native?'⚠️ 알림 기능을 찾지 못했어요':'웹에서는 알림이 없어요');return}
   try{const r=await LN.requestPermissions();g.notifAsked=true;save();if(loud)banner(r.display==='granted'?'🔔 알림이 켜져 있어요':isAndroid()?'🔕 휴대폰 설정 → 애플리케이션 → 망고펫 → 알림에서 켜 주세요':'🔕 아이폰 설정 → 망고펫 → 알림에서 켜 주세요')}
   catch(e){if(loud)banner('⚠️ 알림 오류: '+(e&&e.message||e))}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){save(true);scheduleAhead()}else{tick();moodOnOpen();save();scheduleSoon();ui.doing=null;doingStart()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){save(true);scheduleAhead()}else{if(Native)ui.talkHold=Date.now()+2500;tick();moodOnOpen();save();scheduleSoon();ui.doing=null;doingStart()}});
 
 /* ---------- events ---------- */
 function nav(dx,dy){
@@ -3354,6 +3359,7 @@ function showAd(cb){
 /* ---------- boot ---------- */
 if(g.engrave!=null&&!String(g.engrave).trim())g.engrave=null;if(g.acc)g.acc=toPat(g.acc);(g.hist||[]).forEach(h=>{if(h.acc)h.acc=toPat(h.acc)});if(g.lastAcc)g.lastAcc=toPat(g.lastAcc);if(g.heirBox)g.heirBox=[...new Set(g.heirBox.map(toPat))];if(g.pendingHeir&&g.pendingHeir.acc)g.pendingHeir.acc=toPat(g.pendingHeir.acc);
 if(g.intro==null)g.intro=g.phase==='select'&&!(g.hist||[]).length&&!(g.charms||[]).length?'case':'done';
+if(Native)ui.talkHold=Date.now()+2500;   // see talkShow: the phone's own banner at launch
 buildIcons();buildStatic();applySkin();buildDevBtns();drawCharms();
 if(g.intro==='case'||g.intro==='life')openZoom('intro-'+g.intro);else if(g.intro==='charm')openZoom('intro-charm');
 tick();scheduleSoon();if(Native&&!g.notifAsked&&g.intro==='done')askNotifPermission(false);
