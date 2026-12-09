@@ -2582,7 +2582,7 @@ const TRAIT_UI={
   timid:{d:'무서운 게 많아요. 쓰다듬어 주면 안심해요',say:{pet:['이제 안 무서워','조금만 더…'],meal:['고마워…'],play:['깜짝 놀랐어!'],snack:['나 먹어도 돼?']}},
   dreamy:{d:'하늘 보는 걸 좋아해요. 반짝이는 걸 잘 찾아요',say:{play:['구름 같은 공이다'],pet:['꿈꾸는 기분이야'],meal:['별 맛이 나'],snack:['달콤한 꿈 꿀래']}},
   aloof:{d:'관심 없는 척하지만 마음을 열면 특별해요',say:{pet:['…흥, 나쁘진 않네','딱히 좋은 건 아니야'],meal:['먹어 줄게'],play:['한 번만 더 해 줄게'],snack:['…고마워']}}};
-const REQ_TEXT={play:n=>`놀이 ${n}판 하고 싶어`,snack:()=>'간식 하나만 줄래?',meal:n=>`밥 ${n}번 든든하게 먹고 싶어`,pet:n=>`${n}번 쓰다듬어 줘`};
+const REQ_TEXT={play:n=>n>1?`오늘 놀이 ${n}판, 들를 때마다 한 판씩`:'놀이 한 판 하고 싶어',snack:()=>'간식 하나만 줄래?',meal:n=>`오늘 밥 ${n}번, 끼니마다 든든하게`,pet:n=>`오늘 ${n}번 들러서 쓰다듬어 줘`};
 const REQ_TAIL={aloof:' …딱히 원하는 건 아니고',timid:' …괜찮다면'};
 const pName=()=>g.name||'우리 아이';
 function traitNews(){if(g.phase!=='alive'||(g.intro&&g.intro!=='done')||g.traitSaid===g.born)return;const t=E.traitOf(g);if(!t)return;g.traitSaid=g.born;
@@ -2606,6 +2606,7 @@ function storyNews(){if(g.phase!=='alive'||(g.intro&&g.intro!=='done')||g.sleepi
 // after care: the request counts first (and wins the talk box); otherwise, sometimes, a word in the pet's own way
 function careSaid(k){if(g.phase!=='alive')return;const r=E.reqCount(g,k),n=pName();
   if(r&&r.done){talk('💝 부탁을 들어줬어요!',`${n}${josa(n,'이','가')} 고마워서 ${FIND_KO[r.gift]||'선물'}${josa(FIND_KO[r.gift]||'선물','을','를')} 줬어요 · 더 친해졌어요`,true);save();return}
+  if(r&&r.wait){banner(`🙏 부탁 ${r.got}/${r.n} · 조금 이따 또 해 줘`);return}
   if(r){banner(`🙏 부탁 ${r.got}/${r.n}`);return}
   const t=E.traitOf(g),L=t&&TRAIT_UI[t].say[k];if(L&&Math.random()<.35)banner(`💬 ${L[Math.floor(Math.random()*L.length)]}`)}
 // Knowing the player. On opening: back within 6 awake hours (and after at least half an hour) → it runs over and hops

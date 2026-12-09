@@ -144,8 +144,10 @@ function newPet(g,mode){
 // Personality and the day's request (재미 패키지 1·2, 12-06). Both come from a hash of the seed and the pet's birth or the
 // day, like the day's surprise, so rand(g) is not drawn and old runs and forecasts stay the same. A pet gets its trait the first
 // time anyone asks (traitOf), which also covers pets hatched before traits existed
-const TRAITS={prank:{ko:'장난꾸러기',likes:['play','play','pet']},glutton:{ko:'먹보',likes:['snack','meal','meal']},
-  timid:{ko:'겁쟁이',likes:['pet','pet','meal']},dreamy:{ko:'꿈꾸는 아이',likes:['play','pet','snack']},aloof:{ko:'새침이',likes:['pet','play','snack']}};
+// likes: what the day's request is drawn from. Pats are at most one in four (12-09: it came up nearly every day)
+const TRAITS={prank:{ko:'장난꾸러기',likes:['play','play','snack','meal']},glutton:{ko:'먹보',likes:['snack','meal','meal','play']},
+  timid:{ko:'겁쟁이',likes:['pet','meal','play','snack']},dreamy:{ko:'꿈꾸는 아이',likes:['play','snack','pet','meal']},aloof:{ko:'새침이',likes:['pet','play','meal','snack']}};
+const REQ_GAP=30;   // one count per visit: the next one comes at least half an hour later (three quick pats were enough before)
 const REQ_N={play:[1,2],snack:[1],meal:[2],pet:[2,3]},BOND_MAX=5;
 function hashOf(g,salt){let h=((g.seed>>>0)^Math.imul(salt+1,2654435761))>>>0;h=Math.imul(h^(h>>>15),2246822507)>>>0;return (h^(h>>>13))>>>0}
 function traitOf(g){if(!g.trait&&g.phase==='alive'&&g.stage!=='egg'){const k=Object.keys(TRAITS);g.trait=k[hashOf(g,(g.born||0)*7+3)%k.length]}return g.trait||null}
@@ -154,7 +156,8 @@ function reqOf(g){if(g.phase!=='alive'||g.stage==='egg'||g.ageMin<180)return nul
   if(!g.req||g.req.day!==day){const t=traitOf(g),likes=TRAITS[t].likes,h=hashOf(g,day*31+11),k=likes[h%likes.length],ns=REQ_N[k];
     g.req={day,k,n:ns[(h>>>8)%ns.length],got:0,done:false}}return g.req}
 // an action of kind k counts toward today's request; when it is met the pet grows closer (bond) and gives a little find
-function reqCount(g,k){const r=reqOf(g);if(!r||r.done||r.k!==k)return null;r.got++;if(r.got<r.n)return {got:r.got,n:r.n};
+function reqCount(g,k){const r=reqOf(g);if(!r||r.done||r.k!==k)return null;if(r.at!=null&&g.t-r.at<REQ_GAP)return {wait:true,got:r.got,n:r.n};
+  r.got++;r.at=g.t;if(r.got<r.n)return {got:r.got,n:r.n};
   r.done=true;g.bond=Math.min(BOND_MAX,(g.bond||0)+1);const id=giftFind(g,r.day*53+7);
   return {done:true,gift:id,bond:g.bond}}
 // a little present from the day's story (재미 패키지 3): a find picked the same way as the request's, or a step closer (bond)

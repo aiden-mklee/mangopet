@@ -861,8 +861,10 @@ function newPet(g,mode){
 // Personality and the day's request (재미 패키지 1·2, 12-06). Both come from a hash of the seed and the pet's birth or the
 // day, like the day's surprise, so rand(g) is not drawn and old runs and forecasts stay the same. A pet gets its trait the first
 // time anyone asks (traitOf), which also covers pets hatched before traits existed
-const TRAITS={prank:{ko:'장난꾸러기',likes:['play','play','pet']},glutton:{ko:'먹보',likes:['snack','meal','meal']},
-  timid:{ko:'겁쟁이',likes:['pet','pet','meal']},dreamy:{ko:'꿈꾸는 아이',likes:['play','pet','snack']},aloof:{ko:'새침이',likes:['pet','play','snack']}};
+// likes: what the day's request is drawn from. Pats are at most one in four (12-09: it came up nearly every day)
+const TRAITS={prank:{ko:'장난꾸러기',likes:['play','play','snack','meal']},glutton:{ko:'먹보',likes:['snack','meal','meal','play']},
+  timid:{ko:'겁쟁이',likes:['pet','meal','play','snack']},dreamy:{ko:'꿈꾸는 아이',likes:['play','snack','pet','meal']},aloof:{ko:'새침이',likes:['pet','play','meal','snack']}};
+const REQ_GAP=30;   // one count per visit: the next one comes at least half an hour later (three quick pats were enough before)
 const REQ_N={play:[1,2],snack:[1],meal:[2],pet:[2,3]},BOND_MAX=5;
 function hashOf(g,salt){let h=((g.seed>>>0)^Math.imul(salt+1,2654435761))>>>0;h=Math.imul(h^(h>>>15),2246822507)>>>0;return (h^(h>>>13))>>>0}
 function traitOf(g){if(!g.trait&&g.phase==='alive'&&g.stage!=='egg'){const k=Object.keys(TRAITS);g.trait=k[hashOf(g,(g.born||0)*7+3)%k.length]}return g.trait||null}
@@ -871,7 +873,8 @@ function reqOf(g){if(g.phase!=='alive'||g.stage==='egg'||g.ageMin<180)return nul
   if(!g.req||g.req.day!==day){const t=traitOf(g),likes=TRAITS[t].likes,h=hashOf(g,day*31+11),k=likes[h%likes.length],ns=REQ_N[k];
     g.req={day,k,n:ns[(h>>>8)%ns.length],got:0,done:false}}return g.req}
 // an action of kind k counts toward today's request; when it is met the pet grows closer (bond) and gives a little find
-function reqCount(g,k){const r=reqOf(g);if(!r||r.done||r.k!==k)return null;r.got++;if(r.got<r.n)return {got:r.got,n:r.n};
+function reqCount(g,k){const r=reqOf(g);if(!r||r.done||r.k!==k)return null;if(r.at!=null&&g.t-r.at<REQ_GAP)return {wait:true,got:r.got,n:r.n};
+  r.got++;r.at=g.t;if(r.got<r.n)return {got:r.got,n:r.n};
   r.done=true;g.bond=Math.min(BOND_MAX,(g.bond||0)+1);const id=giftFind(g,r.day*53+7);
   return {done:true,gift:id,bond:g.bond}}
 // a little present from the day's story (재미 패키지 3): a find picked the same way as the request's, or a step closer (bond)
@@ -1473,7 +1476,7 @@ const SPEEDS=[[1,'실시간'],[60,'1초=1분'],[600,'1초=10분'],[3600,'1초=1�
 /* ---------- state ---------- */
 const KEY='mangopet-app-v1';
 // tools/build.py stamps the build; the feedback form opens from settings when set
-const VERSION='1.0.3 · e0adff',FEEDBACK_URL='',REALTIME=true,ADS=false;
+const VERSION='1.0.3 · 2572b5',FEEDBACK_URL='',REALTIME=true,ADS=false;
 // the beta has no ads: the reward buttons (revive, call back, start over) just work
 const noAds=()=>!ADS||g.adFree;
 function fresh(){const n=new Date();return Object.assign(E.fresh(Math.random()*2**32),{t:n.getHours()*60+n.getMinutes(),speed:1,savedAt:Date.now(),clockAt:Date.now(),intro:'case'})}
@@ -2979,7 +2982,7 @@ const TRAIT_UI={
   timid:{d:'무서운 게 많아요. 쓰다듬어 주면 안심해요',say:{pet:['이제 안 무서워','조금만 더…'],meal:['고마워…'],play:['깜짝 놀랐어!'],snack:['나 먹어도 돼?']}},
   dreamy:{d:'하늘 보는 걸 좋아해요. 반짝이는 걸 잘 찾아요',say:{play:['구름 같은 공이다'],pet:['꿈꾸는 기분이야'],meal:['별 맛이 나'],snack:['달콤한 꿈 꿀래']}},
   aloof:{d:'관심 없는 척하지만 마음을 열면 특별해요',say:{pet:['…흥, 나쁘진 않네','딱히 좋은 건 아니야'],meal:['먹어 줄게'],play:['한 번만 더 해 줄게'],snack:['…고마워']}}};
-const REQ_TEXT={play:n=>`놀이 ${n}판 하고 싶어`,snack:()=>'간식 하나만 줄래?',meal:n=>`밥 ${n}번 든든하게 먹고 싶어`,pet:n=>`${n}번 쓰다듬어 줘`};
+const REQ_TEXT={play:n=>n>1?`오늘 놀이 ${n}판, 들를 때마다 한 판씩`:'놀이 한 판 하고 싶어',snack:()=>'간식 하나만 줄래?',meal:n=>`오늘 밥 ${n}번, 끼니마다 든든하게`,pet:n=>`오늘 ${n}번 들러서 쓰다듬어 줘`};
 const REQ_TAIL={aloof:' …딱히 원하는 건 아니고',timid:' …괜찮다면'};
 const pName=()=>g.name||'우리 아이';
 function traitNews(){if(g.phase!=='alive'||(g.intro&&g.intro!=='done')||g.traitSaid===g.born)return;const t=E.traitOf(g);if(!t)return;g.traitSaid=g.born;
@@ -3003,6 +3006,7 @@ function storyNews(){if(g.phase!=='alive'||(g.intro&&g.intro!=='done')||g.sleepi
 // after care: the request counts first (and wins the talk box); otherwise, sometimes, a word in the pet's own way
 function careSaid(k){if(g.phase!=='alive')return;const r=E.reqCount(g,k),n=pName();
   if(r&&r.done){talk('💝 부탁을 들어줬어요!',`${n}${josa(n,'이','가')} 고마워서 ${FIND_KO[r.gift]||'선물'}${josa(FIND_KO[r.gift]||'선물','을','를')} 줬어요 · 더 친해졌어요`,true);save();return}
+  if(r&&r.wait){banner(`🙏 부탁 ${r.got}/${r.n} · 조금 이따 또 해 줘`);return}
   if(r){banner(`🙏 부탁 ${r.got}/${r.n}`);return}
   const t=E.traitOf(g),L=t&&TRAIT_UI[t].say[k];if(L&&Math.random()<.35)banner(`💬 ${L[Math.floor(Math.random()*L.length)]}`)}
 // Knowing the player. On opening: back within 6 awake hours (and after at least half an hour) → it runs over and hops
