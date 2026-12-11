@@ -1476,7 +1476,7 @@ const SPEEDS=[[1,'실시간'],[60,'1초=1분'],[600,'1초=10분'],[3600,'1초=1�
 /* ---------- state ---------- */
 const KEY='mangopet-app-v1';
 // tools/build.py stamps the build; the feedback form opens from settings when set
-const VERSION='1.0.3 · 2572b5',FEEDBACK_URL='',REALTIME=true,ADS=false;
+const VERSION='1.0.3 · 44a308',FEEDBACK_URL='',REALTIME=true,ADS=false;
 // the beta has no ads: the reward buttons (revive, call back, start over) just work
 const noAds=()=>!ADS||g.adFree;
 function fresh(){const n=new Date();return Object.assign(E.fresh(Math.random()*2**32),{t:n.getHours()*60+n.getMinutes(),speed:1,savedAt:Date.now(),clockAt:Date.now(),intro:'case'})}
@@ -2092,7 +2092,7 @@ const GUIDE=[
  {t:'아플 때',h:`<p>똥을 오래 두거나 살이 너무 찌면 아파요. 그럴 땐 <b>약</b>!</p><p>배가 아프다고 하면 세 번 쓰다듬어 줘요. 오래 비우면 편지를 두고 떠나요.</p>`},
  {t:'자라기',h:`<p>알 → 아기 → 꼬마 → 청소년 → 어른. 사흘이면 어른, 일주일이면 졸업.</p><p>동물은 타고난 체질이 정해요. 청소년이 되면 <b>상태</b>에서 볼 수 있어요.</p>`},
  {t:'어떤 아이가 될까',h:`<p>어른이 될 때 그동안 돌본 방식으로 정해져요.</p><p>아침에 자주 오면 해, 밤엔 달, 간식은 통통, 오래 비우면 야생이 되기 쉬워요.</p>`},
- {t:'성격과 부탁',h:`<p>알에서 나온 아이마다 성격이 있어요. 장난꾸러기, 먹보, 겁쟁이, 꿈꾸는 아이, 새침이.</p><p>하루 한 번 작은 <b>부탁</b>을 해요. 들어주면 선물을 주고 더 친해져요. <b>상태</b>를 누르면 보여요.</p><p>사흘째, 닷새째엔 그 아이만의 작은 일이 생겨요.</p>`},
+ {t:'성격과 부탁',h:`<p>알에서 나온 아이마다 성격이 있어요. 장난꾸러기, 먹보, 겁쟁이, 꿈꾸는 아이, 새침이.</p><p>하루 한 번 작은 <b>부탁</b>을 해요. 들어주면 선물을 주고 더 친해져요. 놓쳤으면 <b>상태</b>를 눌러 다시 봐요.</p><p>사흘째, 닷새째엔 그 아이만의 작은 일이 생겨요.</p>`},
  {t:'졸업과 다음 알',h:`<p>어른이 되면 언제든 졸업할 수 있어요. 도감과 앨범에 남아요.</p><p>남긴 알을 받으면 몸의 무늬를 물려받기도 해요.</p>`},
  {t:'놀이와 모으기',h:`<p><b>놀이</b>는 미니게임. 잘하면 더 기뻐해요.</p><p>가끔 뭔가 주워 와요. 눌러서 주우면 도감에 모여요. 무언가 해내면 키링도 받아요.</p><p>하루 한 번, 언제일지 모르는 <b>깜짝 시간</b>이 있어요. 그때 열어 보면 특별한 걸 받아요.</p>`},
  {t:'꾸미기',h:`<p>기기 아래 <b>꾸미기</b>에서 모자, 케이스, 색, 배경, 키링, 각인을 바꿔요.</p><p>잠긴 칸을 누르면 여는 방법을 알려 줘요.</p>`},
@@ -2989,8 +2989,9 @@ function traitNews(){if(g.phase!=='alive'||(g.intro&&g.intro!=='done')||g.traitS
   const n=pName();talk(`🐣 ${n}${josa(n,'은','는')} ${E.TRAITS[t].ko}예요`,TRAIT_UI[t].d,true);save()}
 function reqNews(){if(g.phase!=='alive'||(g.intro&&g.intro!=='done')||g.sleeping||!g.lights)return;const r=E.reqOf(g);if(!r||r.done||g.reqSaid===r.day)return;
   g.reqSaid=r.day;talk(`🙏 부탁: ${REQ_TEXT[r.k](r.n)}`,`${pName()}의 오늘 부탁이에요${REQ_TAIL[g.trait]||''}${r.got?` (${r.got}/${r.n})`:''} · 들어주면 선물을 줘요`,true);save()}
-function traitLine(){const t=E.traitOf(g);if(!t)return;const b=g.bond||0,r=E.reqOf(g);
-  banner(`${pName()} · ${E.TRAITS[t].ko} · 친해짐 ${'♥'.repeat(b)}${'♡'.repeat(E.BOND_MAX-b)}${r&&!r.done?` · 부탁 ${r.got}/${r.n}`:r&&r.done?' · 부탁 끝 ✓':''}`)}
+// the 상태 icon: who this is and, until it is done, today's request again (it may have been passed by in the morning news)
+function traitLine(){const t=E.traitOf(g);if(!t)return;const b=g.bond||0,r=E.reqOf(g),who=`${pName()} · ${E.TRAITS[t].ko} · 친해짐 ${'♥'.repeat(b)}${'♡'.repeat(E.BOND_MAX-b)}`;
+  if(r&&!r.done)talk(`🙏 부탁: ${REQ_TEXT[r.k](r.n)} (${r.got}/${r.n})`,who);else banner(who+(r&&r.done?' · 오늘 부탁 끝 ✓':''))}
 // 짧은 사연 (재미 패키지 3): on the pet's third and fifth day, the first opening tells a little story in its own way. Some come
 // with something: a present (gift), a step closer (bond), the little bird coming by (bird), or the pet hiding until it is found (hide)
 const STORY={
